@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄鐘</title>
+<style>
+  :root {
+    --work-color: #e85d4e;
+    --short-color: #4e9e8e;
+    --long-color: #3b6ea5;
+    --bg: #fdf6f0;
+    --card-bg: #ffffff;
+    --text: #2c2c2c;
+    --muted: #8a8a8a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: -apple-system, "Segoe UI", "Noto Sans TC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    transition: background 0.4s ease;
+  }
+  body.mode-work { --accent: var(--work-color); }
+  body.mode-short { --accent: var(--short-color); }
+  body.mode-long { --accent: var(--long-color); }
+
+  .card {
+    background: var(--card-bg);
+    border-radius: 24px;
+    padding: 40px 36px 32px;
+    width: 360px;
+    max-width: 90vw;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.08);
+    text-align: center;
+  }
+
+  .modes {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 28px;
+    background: #f1ede8;
+    border-radius: 14px;
+    padding: 6px;
+  }
+  .modes button {
+    flex: 1;
+    border: none;
+    background: transparent;
+    padding: 10px 6px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.25s ease;
+  }
+  .modes button.active {
+    background: var(--accent, var(--work-color));
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  }
+
+  .ring-wrap {
+    position: relative;
+    width: 260px;
+    height: 260px;
+    margin: 0 auto 28px;
+  }
+  svg { transform: rotate(-90deg); width: 100%; height: 100%; }
+  .ring-bg { fill: none; stroke: #f1ede8; stroke-width: 12; }
+  .ring-progress {
+    fill: none;
+    stroke: var(--accent, var(--work-color));
+    stroke-width: 12;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s linear, stroke 0.4s ease;
+  }
+  .time-display {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 52px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .session-label {
+    position: absolute;
+    top: 66%; left: 50%;
+    transform: translate(-50%, 0);
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .controls { display: flex; gap: 12px; justify-content: center; margin-bottom: 20px; }
+  .controls button {
+    border: none;
+    border-radius: 14px;
+    padding: 14px 28px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+  }
+  .controls button:active { transform: scale(0.95); }
+  #startPause {
+    background: var(--accent, var(--work-color));
+    color: #fff;
+    min-width: 140px;
+  }
+  #resetBtn {
+    background: #f1ede8;
+    color: var(--text);
+  }
+
+  .cycle-info {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .dots { display: flex; gap: 6px; justify-content: center; margin-top: 8px; }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #e3ddd4;
+  }
+  .dot.filled { background: var(--accent, var(--work-color)); }
+
+  .settings-toggle {
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+    text-decoration: underline;
+  }
+  .settings {
+    display: none;
+    margin-top: 16px;
+    text-align: left;
+    border-top: 1px solid #f1ede8;
+    padding-top: 16px;
+  }
+  .settings.open { display: block; }
+  .settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    font-size: 13px;
+  }
+  .settings-row input {
+    width: 60px;
+    padding: 6px 8px;
+    border: 1px solid #e3ddd4;
+    border-radius: 8px;
+    font-size: 13px;
+    text-align: center;
+  }
+</style>
+</head>
+<body class="mode-work">
+  <div class="card">
+    <div class="modes">
+      <button class="mode-btn active" data-mode="work">專注</button>
+      <button class="mode-btn" data-mode="short">短休息</button>
+      <button class="mode-btn" data-mode="long">長休息</button>
+    </div>
+
+    <div class="ring-wrap">
+      <svg viewBox="0 0 260 260">
+        <circle class="ring-bg" cx="130" cy="130" r="115"></circle>
+        <circle class="ring-progress" id="ringProgress" cx="130" cy="130" r="115"></circle>
+      </svg>
+      <div class="time-display" id="timeDisplay">25:00</div>
+      <div class="session-label" id="sessionLabel">專注時間</div>
+    </div>
+
+    <div class="cycle-info">第 <span id="cycleCount">1</span> 輪番茄鐘</div>
+    <div class="dots" id="dots"></div>
+
+    <div class="controls" style="margin-top:20px;">
+      <button id="startPause">開始</button>
+      <button id="resetBtn">重置</button>
+    </div>
+
+    <div class="settings-toggle" id="settingsToggle">時間設定 ▾</div>
+    <div class="settings" id="settings">
+      <div class="settings-row">
+        <span>專注時間（分鐘）</span>
+        <input type="number" id="workInput" min="1" max="120" value="25">
+      </div>
+      <div class="settings-row">
+        <span>短休息（分鐘）</span>
+        <input type="number" id="shortInput" min="1" max="60" value="5">
+      </div>
+      <div class="settings-row">
+        <span>長休息（分鐘）</span>
+        <input type="number" id="longInput" min="1" max="60" value="15">
+      </div>
+      <div class="settings-row">
+        <span>幾輪後長休息</span>
+        <input type="number" id="roundsInput" min="1" max="12" value="4">
+      </div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  const CIRCUMFERENCE = 2 * Math.PI * 115;
+  const ring = document.getElementById('ringProgress');
+  ring.style.strokeDasharray = CIRCUMFERENCE;
+
+  const timeDisplay = document.getElementById('timeDisplay');
+  const sessionLabel = document.getElementById('sessionLabel');
+  const startPauseBtn = document.getElementById('startPause');
+  const resetBtn = document.getElementById('resetBtn');
+  const cycleCountEl = document.getElementById('cycleCount');
+  const dotsEl = document.getElementById('dots');
+  const settingsToggle = document.getElementById('settingsToggle');
+  const settingsPanel = document.getElementById('settings');
+  const workInput = document.getElementById('workInput');
+  const shortInput = document.getElementById('shortInput');
+  const longInput = document.getElementById('longInput');
+  const roundsInput = document.getElementById('roundsInput');
+  const modeButtons = document.querySelectorAll('.mode-btn');
+
+  const labels = { work: '專注時間', short: '短休息', long: '長休息' };
+
+  let durations = { work: 25 * 60, short: 5 * 60, long: 15 * 60 };
+  let roundsBeforeLong = 4;
+  let mode = 'work';
+  let remaining = durations.work;
+  let running = false;
+  let timerId = null;
+  let cycleCount = 1;
+  let audioCtx = null;
+
+  function fmt(sec) {
+    const m = Math.floor(sec / 60).toString().padStart(2, '0');
+    const s = Math.floor(sec % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function renderDots() {
+    dotsEl.innerHTML = '';
+    for (let i = 0; i < roundsBeforeLong; i++) {
+      const d = document.createElement('div');
+      d.className = 'dot' + (i < (cycleCount - 1) % roundsBeforeLong ? ' filled' : '');
+      dotsEl.appendChild(d);
+    }
+  }
+
+  function updateDisplay() {
+    timeDisplay.textContent = fmt(remaining);
+    sessionLabel.textContent = labels[mode];
+    const total = durations[mode];
+    const progress = total > 0 ? (total - remaining) / total : 0;
+    ring.style.strokeDashoffset = CIRCUMFERENCE * (1 - progress);
+    cycleCountEl.textContent = cycleCount;
+    document.title = `${fmt(remaining)} - ${labels[mode]}`;
+    renderDots();
+  }
+
+  function setMode(newMode, resetTime = true) {
+    mode = newMode;
+    document.body.className = 'mode-' + (mode === 'work' ? 'work' : mode);
+    modeButtons.forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+    if (resetTime) remaining = durations[mode];
+    updateDisplay();
+  }
+
+  function beep() {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.6);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.6);
+    } catch (e) { /* audio unavailable */ }
+  }
+
+  function tick() {
+    remaining -= 1;
+    if (remaining <= 0) {
+      beep();
+      advance();
+      return;
+    }
+    updateDisplay();
+  }
+
+  function advance() {
+    if (mode === 'work') {
+      const isLong = cycleCount % roundsBeforeLong === 0;
+      setMode(isLong ? 'long' : 'short');
+    } else {
+      if (mode === 'long') cycleCount += 1;
+      else cycleCount += 1;
+      setMode('work');
+    }
+    updateDisplay();
+  }
+
+  function start() {
+    if (running) return;
+    running = true;
+    startPauseBtn.textContent = '暫停';
+    timerId = setInterval(tick, 1000);
+  }
+
+  function pause() {
+    running = false;
+    startPauseBtn.textContent = '開始';
+    clearInterval(timerId);
+  }
+
+  function reset() {
+    pause();
+    remaining = durations[mode];
+    updateDisplay();
+  }
+
+  startPauseBtn.addEventListener('click', () => {
+    if (running) pause(); else start();
+  });
+
+  resetBtn.addEventListener('click', reset);
+
+  modeButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      pause();
+      setMode(btn.dataset.mode);
+    });
+  });
+
+  settingsToggle.addEventListener('click', () => {
+    settingsPanel.classList.toggle('open');
+    settingsToggle.textContent = settingsPanel.classList.contains('open') ? '時間設定 ▴' : '時間設定 ▾';
+  });
+
+  function applySettings() {
+    durations.work = Math.max(1, parseInt(workInput.value) || 25) * 60;
+    durations.short = Math.max(1, parseInt(shortInput.value) || 5) * 60;
+    durations.long = Math.max(1, parseInt(longInput.value) || 15) * 60;
+    roundsBeforeLong = Math.max(1, parseInt(roundsInput.value) || 4);
+    if (!running) {
+      remaining = durations[mode];
+      updateDisplay();
+    }
+  }
+
+  [workInput, shortInput, longInput, roundsInput].forEach(input => {
+    input.addEventListener('change', applySettings);
+  });
+
+  updateDisplay();
+})();
+</script>
+</body>
+</html>
